@@ -1,0 +1,62 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "obey-voice-sdk"
+version = "0.1.0"
+description = "Build voice agents in Python on the Obey Voice engine"
+keywords = ["obey", "voice", "agents", "speech", "sdk"]
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["websockets>=15.0"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Source = "https://github.com/Obedience-Corp/obey-voice-python-sdk"
+
+[dependency-groups]
+dev = ["mypy==2.4.1", "pytest==9.2.0", "ruff==0.17.6"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/obey_voice"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/docs", "/examples", "/README.md", "/LICENSE", "/pyproject.toml"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests", "examples"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "PL", "PT"]
+ignore = ["PLR2004", "PLR0911", "PLR0912", "PLR0913", "PLR0915"]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+files = ["src", "tests", "examples"]
+mypy_path = ["src", "tests"]
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["sounddevice"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+addopts = ["-p", "no:cacheprovider", "--strict-markers"]
+testpaths = ["tests/unit"]
+pythonpath = ["tests"]
+xfail_strict = true
