@@ -338,3 +338,60 @@ def test_a_microphone_that_stalls_fails_the_turn(ollama: ScriptedOllama) -> None
             assert (await session.ask("Still there?")).text == ollama.answer
 
     asyncio.run(run())
+
+
+def test_interrupting_while_listening(ollama: ScriptedOllama) -> None:
+    closed: list[bool] = []
+
+    async def microphone() -> AsyncIterator[bytes]:
+        try:
+            while True:
+                yield bytes(3200)
+                await asyncio.sleep(0.05)
+        finally:
+            closed.append(True)
+
+    async def run() -> None:
+        async with clerk(ollama).session() as session:
+            turn = session.listen(microphone())
+            await asyncio.sleep(0.5)
+            await turn.interrupt()
+            assert (await asyncio.wait_for(turn, 2)).interrupted
+            with pytest.raises(TimeoutError):
+                await asyncio.wait_for(session.listen(microphone()), 0.5)
+            assert (await asyncio.wait_for(session.ask("Still there?"), 10)).text == ollama.answer
+            assert closed == [True, True]
+
+    asyncio.run(run())
+
+
+def test_instructions_stay_as_written_on_every_turn(ollama: ScriptedOllama) -> None:
+    async def run() -> None:
+        async with clerk(ollama).session() as session:
+            await session.ask("One.")
+            await session.ask("Two.")
+            await session.clear()
+            await session.ask("Three.")
+
+    asyncio.run(run())
+    assert len(ollama.chats) == 3
+    for chat in ollama.chats:
+        assert 'Never print {user_name} or {"json": 1}.' in chat["messages"][0]["content"]
+
+
+def test_a_slow_tool_is_reported_to_the_model(ollama: ScriptedOllama) -> None:
+    async def stock() -> str:
+        """Units in stock."""
+        await asyncio.sleep(30)
+        return "7"
+
+    async def run() -> None:
+        ollama.call = ("agent__stock", {})
+        async with clerk(ollama, tools=[stock], tool_timeout=1).session() as session:
+            reply = await asyncio.wait_for(session.ask("How many?"), 15)
+            assert (reply.text, [tool.ok for tool in reply.tools]) == (ollama.answer, [False])
+            assert "timed out" in ollama.chats[-1]["messages"][-1]["content"]
+            ollama.call = None
+            assert (await session.ask("Still there?")).text == ollama.answer
+
+    asyncio.run(run())
