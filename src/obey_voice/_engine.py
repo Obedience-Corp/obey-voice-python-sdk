@@ -85,7 +85,7 @@ class Engine:
         if _REQUIRED not in keys:
             raise UnsupportedEngine(
                 f"{self._binary} has no {_REQUIRED} setting, which keeps its built-in shell and "
-                "file tools away from your agent. Update Obey Voice."
+                "file tools away from your agent. Update Obey Voice to v0.7.0 or later."
             )
         for key in config.settings:
             if key in RESERVED:
