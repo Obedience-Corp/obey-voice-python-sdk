@@ -47,16 +47,16 @@ with agent.sync_session() as session:
 ## Requirements
 
 - Python 3.11 or later, on macOS or Linux.
-- Obey Voice on `PATH`, in a version with the `custom_agent` setting
-  and its fixes
-  ([#616](https://github.com/Obedience-Corp/obey-voice/pull/616),
-  [#617](https://github.com/Obedience-Corp/obey-voice/pull/617)).
-  **No release has it yet.** The SDK refuses an older engine, because that
-  engine would offer its own shell and file tools to your agent's model.
+- [Obey Voice](https://github.com/Obedience-Corp/obey-voice) v0.7.0 or later on
+  `PATH`: `brew install obedience-corp/tap/obey-voice`. The SDK refuses an
+  older engine, because that engine would offer its own shell and file tools to
+  your agent's model.
 - [Ollama](https://ollama.com) with a model, unless you bring your own with
   `respond`.
 
-The SDK is not on PyPI yet. Install it from a checkout with `uv pip install .`.
+```sh
+pip install obey-voice-sdk
+```
 
 ## What you can do
 
@@ -71,9 +71,11 @@ The SDK is not on PyPI yet. Install it from a checkout with `uv pip install .`.
 - **Hold several conversations.** Each session is separate from the others and
   from your own Obey Voice app.
 
-The [guide](docs/guide.md) covers each of these. Runnable programs are in
-[examples](examples): a typed chat with tools, your own model, and a
-microphone conversation.
+The [guide] covers each of these. Runnable programs are in [examples]: a typed
+chat with tools, your own model, and a microphone conversation.
+
+[guide]: https://github.com/Obedience-Corp/obey-voice-python-sdk/blob/main/docs/guide.md
+[examples]: https://github.com/Obedience-Corp/obey-voice-python-sdk/tree/main/examples
 
 ## Development
 
