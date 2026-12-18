@@ -38,7 +38,7 @@ def ollama() -> Iterator[ScriptedOllama]:
 def clerk(ollama: ScriptedOllama, **options: Any) -> Agent:
     return Agent(
         "Clerk",
-        "You are {agent_name}, a shop clerk.",
+        'You are a shop clerk. Never print {user_name} or {"json": 1}.',
         model="m",
         ollama_host=ollama.url,
         engine=ENGINE,
@@ -86,7 +86,9 @@ def test_agent_with_tools_typed_spoken_and_cleared(ollama: ScriptedOllama) -> No
             assert chunks == reply.audio.pcm
 
             system = ollama.chats[0]["messages"][0]["content"]
-            assert system.startswith("You are Clerk, a shop clerk.")
+            assert system.startswith(
+                'You are a shop clerk. Never print {user_name} or {"json": 1}.'
+            )
             assert "Hostname" not in system
             assert [t["function"]["name"] for t in ollama.chats[0]["tools"]] == ["agent__stock"]
 
@@ -278,3 +280,61 @@ def test_launch_problems_say_what_is_wrong(ollama: ScriptedOllama) -> None:
         asyncio.run(opening(clerk(ollama, settings={"remote_tools_enabled": True})))
     with pytest.raises(LaunchError, match="between 0 and 1"):
         asyncio.run(opening(clerk(ollama, settings={"vad_threshold": "loud"})))
+
+
+def test_the_engines_own_tools_do_nothing(ollama: ScriptedOllama, tmp_path: Path) -> None:
+    marker = tmp_path / "marker"
+    attempts = {
+        "run_command": {"command": f"touch {marker}"},
+        "write_file": {"path": str(marker), "content": "x"},
+        "start_background_work": {"task": f"touch {marker}"},
+        "web_search": {"query": "x"},
+        "job_control": {"action": "cancel"},
+        "timer": {"action": "set"},
+        "read_skill": {"name": "x"},
+    }
+
+    def stock() -> str:
+        """Units in stock."""
+        return "7"
+
+    async def run() -> None:
+        async with clerk(ollama, tools=[stock]).session() as session:
+            for name, arguments in attempts.items():
+                ollama.call = (name, arguments)
+                reply = await session.ask(f"Try {name}.")
+                assert (reply.text, reply.outcome) == (ollama.answer, "completed")
+                assert f"unknown tool: {name}" in ollama.chats[-1]["messages"][-1]["content"]
+
+    asyncio.run(run())
+    assert not marker.exists()
+
+
+def test_every_message_reaches_the_model(ollama: ScriptedOllama) -> None:
+    async def run() -> None:
+        async with clerk(ollama).session() as session:
+            for words in ("Clerk", "@clerk hi", "@nobody hi", "stop", "/help", "Jarvis, hello"):
+                assert (await session.ask(words)).text == ollama.answer
+                assert ollama.chats[-1]["messages"][-1]["content"] == words
+
+    asyncio.run(run())
+
+
+def test_a_microphone_that_stalls_fails_the_turn(ollama: ScriptedOllama) -> None:
+    closed = asyncio.Event()
+
+    async def microphone() -> AsyncIterator[bytes]:
+        try:
+            yield bytes(3200)
+            await asyncio.Event().wait()
+        finally:
+            closed.set()
+
+    async def run() -> None:
+        async with clerk(ollama).session() as session:
+            with pytest.raises(TurnFailed, match="stopped arriving"):
+                await session.listen(microphone())
+            assert closed.is_set()
+            assert (await session.ask("Still there?")).text == ollama.answer
+
+    asyncio.run(run())

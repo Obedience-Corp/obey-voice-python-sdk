@@ -48,7 +48,9 @@ with agent.sync_session() as session:
 
 - Python 3.11 or later, on macOS or Linux.
 - Obey Voice on `PATH`, in a version with the `custom_agent` setting
-  ([obey-voice #616](https://github.com/Obedience-Corp/obey-voice/pull/616)).
+  and its fixes
+  ([#616](https://github.com/Obedience-Corp/obey-voice/pull/616),
+  [#617](https://github.com/Obedience-Corp/obey-voice/pull/617)).
   **No release has it yet.** The SDK refuses an older engine, because that
   engine would offer its own shell and file tools to your agent's model.
 - [Ollama](https://ollama.com) with a model, unless you bring your own with

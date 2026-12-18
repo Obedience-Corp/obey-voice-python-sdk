@@ -44,6 +44,8 @@ problems the engine recovered from. A turn with no answer raises `TurnFailed`.
   still believes it said the whole reply.
 - `await turn.interrupt()` stops a turn that is still running or waiting. On
   `AudioReset`, drop audio you have not played.
+- A live source that stops sending audio for about ten seconds, or never ends,
+  raises `TurnFailed`. Keep sending silence while nobody speaks.
 - Cancelling an `await` on a turn, as `asyncio.wait_for` does, interrupts it.
   Leaving the `async for` early does not.
 

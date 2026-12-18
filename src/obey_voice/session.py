@@ -153,7 +153,10 @@ class Turn:
             raise TurnFailed("the audio source failed") from self._failure
         errors = tuple(event for event in self._seen if isinstance(event, EngineError))
         cause = self._session._take_respond_error()
+        heard = next((e.text for e in reversed(self._seen) if isinstance(e, UserInput)), "")
         interrupted = self._outcome == "interrupted" or self._interrupted
+        if interrupted and not self._interrupted and self._feeder is not None and not heard:
+            raise TurnFailed("the engine gave up on the audio: it stopped arriving, or never ended")
         failed = self._outcome not in ("completed", "interrupted", "timed_out")
         if not interrupted and (failed or cause or (errors and not self._text)):
             if cause is not None:
@@ -168,7 +171,7 @@ class Turn:
         ]
         return Reply(
             text=self._text,
-            heard=next((e.text for e in reversed(self._seen) if isinstance(e, UserInput)), ""),
+            heard=heard,
             audio=join(chunks),
             tools=tuple(event for event in self._seen if isinstance(event, ToolFinished)),
             outcome="interrupted" if interrupted else outcome,
@@ -398,14 +401,13 @@ class Session:
 
     async def _feed(self, turn: Turn, source: AsyncIterable[bytes]) -> None:
         stream = aiter(source)
+        reading: asyncio.Future[bytes | None] | None = None
         over = asyncio.create_task(turn._hearing_over.wait())
         try:
             while not over.done():
                 reading = asyncio.ensure_future(anext(stream, None))
                 await asyncio.wait({reading, over}, return_when=asyncio.FIRST_COMPLETED)
                 if not reading.done():
-                    reading.cancel()
-                    await asyncio.gather(reading, return_exceptions=True)
                     return
                 chunk = reading.result()
                 if chunk is None:
@@ -421,6 +423,9 @@ class Session:
             turn._fail(error)
         finally:
             over.cancel()
+            if reading is not None and not reading.done():
+                reading.cancel()
+                await asyncio.gather(reading, return_exceptions=True)
             if (close := getattr(stream, "aclose", None)) is not None:
                 with contextlib.suppress(Exception):
                     await close()
