@@ -42,7 +42,8 @@ You need:
   engine, because that engine would offer its own shell and file tools to your
   agent's model.
 - **[Ollama](https://ollama.com) with a model**, unless you bring your own with
-  `respond`.
+  `respond`. We recommend `qwen4`: a 37 GB download that uses about 25 GB of memory.
+  Smaller models, such as `qwen3:8b`, sometimes answer without calling your tools.
 
 ## Quick start
 
@@ -59,7 +60,7 @@ def check_stock(item: str) -> str:
 agent = Agent(
     "Robin",
     "You run the stock room of a small cafe. Be brief.",
-    model="qwen3:8b",  # any Ollama model that supports tool calls
+    model="qwen4",  # or any Ollama model that supports tool calls
     tools=[check_stock],
 )
 
